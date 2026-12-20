@@ -1,0 +1,83 @@
+name: Validate
+
+# A pull request that adds or changes an entry: the entry, the release it points to, and
+# `nocode extension check` on that release. It runs with a read-only token and no secret, so the
+# code of the extension it checks can reach nothing of this repository.
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  scripts:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - run: npm test
+
+  entries:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      # The merge of the pull request and its base, to see which entries it touches.
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 2
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+
+      - id: entries
+        name: Read the entries and their releases
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          PR_AUTHOR: ${{ github.event.pull_request.user.login }}
+          PR_ASSOCIATION: ${{ github.event.pull_request.author_association }}
+          PR_FROM_HERE: ${{ github.event.pull_request.head.repo.full_name == github.repository }}
+        run: |
+          if [ "${{ github.event_name }}" = pull_request ]; then
+            changed=$(git diff --name-only HEAD^1 HEAD -- registry/)
+          fi
+          node scripts/validate.ts $changed
+
+      # The tool that checks: its CLI, built from the branch the registry follows.
+      - if: steps.entries.outputs.releases != '[]'
+        uses: actions/checkout@v7
+        with:
+          repository: neithly-com/nocode-platform
+          ref: ${{ vars.NOCODE_REF || 'dev' }}
+          path: tool
+
+      - if: steps.entries.outputs.releases != '[]'
+        uses: ./tool/.github/actions/setup-pnpm
+        with:
+          directory: tool
+
+      - if: steps.entries.outputs.releases != '[]'
+        name: Build the nocode command
+        run: pnpm --dir tool --filter @repo/cli build
+
+      - if: steps.entries.outputs.releases != '[]'
+        name: nocode extension check, on each release
+        env:
+          RELEASES: ${{ steps.entries.outputs.releases }}
+        run: |
+          status=0
+          while read -r release; do
+            id=$(jq -r .id <<< "$release")
+            folder="$RUNNER_TEMP/${id/\//--}"
+            mkdir -p "$folder"
+            curl -fsSL "https://codeload.github.com/$(jq -r .repository <<< "$release")/tar.gz/$(jq -r .commit <<< "$release")" \
+              | tar -xz --strip-components=1 -C "$folder"
+            echo "::group::$id"
+            node tool/packages/cli/dist/nocode.js extension check "$folder/$(jq -r .path <<< "$release")" || status=1
+            echo "::endgroup::"
+          done < <(jq -c '.[]' <<< "$RELEASES")
+          exit $status

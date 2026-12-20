@@ -1,0 +1,11 @@
+{
+  "name": "nocode-registry",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=24" },
+  "scripts": {
+    "test": "node --test scripts/*.test.ts",
+    "validate": "node scripts/validate.ts",
+    "build": "node scripts/build-index.ts"
+  }
+}

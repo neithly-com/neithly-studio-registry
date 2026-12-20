@@ -1,0 +1,5 @@
+{
+  "repository": "neithly-com/nocode-platform-extensions",
+  "path": "modules/basic-auth",
+  "verified": ">=1.0.0"
+}
