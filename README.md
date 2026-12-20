@@ -83,7 +83,7 @@ gh api repos/neithly-com/nocode-registry/dispatches -f event_type=extension-rele
           "engines": { "plan": "1" },
           "revoked": false,
           "verified": true,
-          "docs": { "icon": "…", "banner": null, "screenshots": [], "readme": "…", "changelog": null }
+          "docs": { "icon": "…", "banner": null, "screenshots": [], "readme": "…", "changelog": null, "locales": { "fr": "…" } }
         }
       ]
     }

@@ -233,6 +233,8 @@ export interface Version {
     screenshots: string[];
     readme: string | null;
     changelog: string | null;
+    /** The README in other languages, by their code (`fr`). */
+    locales: Record<string, string>;
   };
 }
 
@@ -357,6 +359,12 @@ export async function buildIndex(
           ),
           readme: raw(entry.repository, tag.commit, folder, docs.readme ?? "README.md"),
           changelog: raw(entry.repository, tag.commit, folder, docs.changelog),
+          locales: Object.fromEntries(
+            Object.entries((docs.locales ?? {}) as Record<string, unknown>).flatMap(([language, file]) => {
+              const url = raw(entry.repository, tag.commit, folder, file);
+              return url ? [[language, url]] : [];
+            }),
+          ),
         },
       });
       manifests.set(version, manifest);

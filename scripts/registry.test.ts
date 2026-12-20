@@ -87,6 +87,7 @@ const manifestAt = (version: string, more: object = {}) =>
     targets: ["nestjs"],
     icon: "assets/icon.png",
     permissions: { routes: ["GET /hello"] },
+    docs: { locales: { fr: "docs/README.fr.md" } },
     ...more,
   });
 
@@ -140,6 +141,9 @@ describe("the index", () => {
     assert.equal(latest!.archive.url, "https://codeload.github.com/acme/extensions/tar.gz/c3");
     assert.equal(latest!.archive.sha256, createHash("sha256").update("archive of c3").digest("hex"));
     assert.equal(latest!.docs.readme, "https://raw.githubusercontent.com/acme/extensions/c3/modules/hello/README.md");
+    assert.deepEqual(latest!.docs.locales, {
+      fr: "https://raw.githubusercontent.com/acme/extensions/c3/modules/hello/docs/README.fr.md",
+    });
   });
 
   it("downloads no archive a previous index already holds", async () => {
