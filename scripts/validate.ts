@@ -10,9 +10,12 @@ const { entries, problems } = await readEntries(all);
 const changed = asked.length > 0 ? new Set(asked) : new Set(all);
 const github = new GitHub();
 // Who opens the pull request speaks for the owner of the entry: themselves, or an organization they
-// are a public member of. The maintainers of this repository may add any.
+// are a public member of. The maintainers of this repository may add any: a pull request from a
+// branch of this repository, not of a fork, comes from someone who can push here.
 const author = process.env.PR_AUTHOR?.toLowerCase();
-const maintainer = ["OWNER", "MEMBER", "COLLABORATOR"].includes(process.env.PR_ASSOCIATION ?? "");
+const maintainer =
+  process.env.PR_FROM_HERE === "true" ||
+  ["OWNER", "MEMBER", "COLLABORATOR"].includes(process.env.PR_ASSOCIATION ?? "");
 const releases: { id: string; repository: string; tag: string; commit: string; path: string }[] = [];
 
 for (const { owner, name, entry } of entries) {

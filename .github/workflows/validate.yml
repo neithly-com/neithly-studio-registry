@@ -40,6 +40,7 @@ jobs:
           GITHUB_TOKEN: ${{ github.token }}
           PR_AUTHOR: ${{ github.event.pull_request.user.login }}
           PR_ASSOCIATION: ${{ github.event.pull_request.author_association }}
+          PR_FROM_HERE: ${{ github.event.pull_request.head.repo.full_name == github.repository }}
         run: |
           if [ "${{ github.event_name }}" = pull_request ]; then
             changed=$(git diff --name-only HEAD^1 HEAD -- registry/)
