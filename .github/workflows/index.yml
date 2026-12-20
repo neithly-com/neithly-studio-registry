@@ -1,0 +1,50 @@
+name: Index
+
+# Rebuilds index.json from the entries and the releases of their repositories, and publishes it on
+# GitHub Pages (Settings > Pages > Source: GitHub Actions). Every hour, on a change of main, and
+# when a repository tells it a release is out:
+#   gh api repos/neithly-com/nocode-registry/dispatches -f event_type=extension-released
+on:
+  schedule:
+    - cron: "17 * * * *"
+  push:
+    branches: [main]
+  repository_dispatch:
+    types: [extension-released]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - run: node scripts/build-index.ts
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+      - run: cp README.md site/README.md
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v5
