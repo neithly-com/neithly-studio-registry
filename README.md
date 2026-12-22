@@ -1,7 +1,7 @@
 # nocode-registry
 
 The registration repository of the No:Code extensions marketplace (ADR 0051 of
-[nocode-platform](https://github.com/neithly-com/nocode-platform)). It holds no code of an
+[Neithly Studio](https://github.com/neithly-com/nocode-platform)). It holds no code of an
 extension: each entry points to a folder of a public GitHub repository, and an Action lists the
 releases of that folder in one file,
 **[index.json](https://neithly-com.github.io/nocode-registry/index.json)**, which the tool reads to
@@ -11,7 +11,7 @@ show its marketplace.
 
 1. Publish the extension in a public repository of yours: an `extension.json` of manifest 2 whose
    `id` is `<owner>/<name>`, the owner being the owner of the repository. Check it with
-   `nocode extension check <folder>`.
+   `neithly-studio extension check <folder>`.
 2. Tag a release of the repository (`v1.0.0`). Only tagged commits are listed.
 3. Open a pull request here that adds `registry/<owner>/<name>.json`, in lowercase:
 
@@ -25,7 +25,7 @@ show its marketplace.
    `path` is the folder of the extension in the repository, `""` for its root.
 
 The **Validate** Action checks the entry (you are the owner, or a public member of the
-organization), reads `extension.json` at your latest release, and runs `nocode extension check` on
+organization), reads `extension.json` at your latest release, and runs `neithly-studio extension check` on
 it. Once merged, the extension appears in `index.json` within the hour.
 
 ## Releases

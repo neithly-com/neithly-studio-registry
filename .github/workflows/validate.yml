@@ -1,7 +1,7 @@
 name: Validate
 
 # A pull request that adds or changes an entry: the entry, the release it points to, and
-# `nocode extension check` on that release. It runs with a read-only token and no secret, so the
+# `neithly-studio extension check` on that release. It runs with a read-only token and no secret, so the
 # code of the extension it checks can reach nothing of this repository.
 on:
   pull_request:
@@ -52,7 +52,7 @@ jobs:
         uses: actions/checkout@v7
         with:
           repository: neithly-com/nocode-platform
-          ref: ${{ vars.NOCODE_REF || 'dev' }}
+          ref: ${{ vars.NEITHLY_STUDIO_REF || vars.NOCODE_REF || 'dev' }}
           path: tool
 
       - if: steps.entries.outputs.releases != '[]'
@@ -61,11 +61,11 @@ jobs:
           directory: tool
 
       - if: steps.entries.outputs.releases != '[]'
-        name: Build the nocode command
+        name: Build the neithly-studio command
         run: pnpm --dir tool --filter @repo/cli build
 
       - if: steps.entries.outputs.releases != '[]'
-        name: nocode extension check, on each release
+        name: neithly-studio extension check, on each release
         env:
           RELEASES: ${{ steps.entries.outputs.releases }}
         run: |
@@ -77,7 +77,7 @@ jobs:
             curl -fsSL "https://codeload.github.com/$(jq -r .repository <<< "$release")/tar.gz/$(jq -r .commit <<< "$release")" \
               | tar -xz --strip-components=1 -C "$folder"
             echo "::group::$id"
-            node tool/packages/cli/dist/nocode.js extension check "$folder/$(jq -r .path <<< "$release")" || status=1
+            node tool/packages/cli/dist/neithly-studio.js extension check "$folder/$(jq -r .path <<< "$release")" || status=1
             echo "::endgroup::"
           done < <(jq -c '.[]' <<< "$RELEASES")
           exit $status
