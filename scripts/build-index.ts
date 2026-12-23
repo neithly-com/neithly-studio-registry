@@ -4,7 +4,7 @@ import { mkdir, writeFile } from "node:fs/promises";
 import { entryFiles, readEntries } from "./entries.ts";
 import { buildIndex, GitHub, type Index } from "./registry.ts";
 
-const PUBLISHED = process.env.PUBLISHED_INDEX ?? "https://neithly-com.github.io/nocode-registry/index.json";
+const PUBLISHED = process.env.PUBLISHED_INDEX ?? "https://neithly-com.github.io/neithly-studio-registry/index.json";
 
 let previous: Index | undefined;
 try {

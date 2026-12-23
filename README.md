@@ -1,10 +1,10 @@
-# nocode-registry
+# neithly-studio-registry
 
 The registration repository of the No:Code extensions marketplace (ADR 0051 of
-[nocode-platform](https://github.com/neithly-com/nocode-platform)). It holds no code of an
+[neithly-studio](https://github.com/neithly-com/neithly-studio)). It holds no code of an
 extension: each entry points to a folder of a public GitHub repository, and an Action lists the
 releases of that folder in one file,
-**[index.json](https://neithly-com.github.io/nocode-registry/index.json)**, which the tool reads to
+**[index.json](https://neithly-com.github.io/neithly-studio-registry/index.json)**, which the tool reads to
 show its marketplace.
 
 ## List an extension
@@ -35,7 +35,7 @@ the first release that carries it, pinned to its commit, with the SHA-256 of the
 downloads. A release of a repository can ask for a rebuild at once:
 
 ```sh
-gh api repos/neithly-com/nocode-registry/dispatches -f event_type=extension-released
+gh api repos/neithly-com/neithly-studio-registry/dispatches -f event_type=extension-released
 ```
 
 ## Maintainers
@@ -63,7 +63,7 @@ gh api repos/neithly-com/nocode-registry/dispatches -f event_type=extension-rele
       "keywords": ["auth", "login"],
       "license": "MIT",
       "homepage": null,
-      "repository": "neithly-com/nocode-platform-extensions",
+      "repository": "neithly-com/neithly-studio-extensions",
       "path": "modules/basic-auth",
       "icon": "https://raw.githubusercontent.com/…/assets/icon.png",
       "badges": ["official", "verified"],
