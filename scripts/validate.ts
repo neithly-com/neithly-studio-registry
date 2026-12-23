@@ -1,5 +1,5 @@
 // Checks the entries a pull request adds or changes (all of them with no argument), and writes for
-// the next step of the Action the release of each to check with `nocode extension check`.
+// the next step of the Action the release of each to check with `neithly-studio extension check`.
 import { appendFile } from "node:fs/promises";
 import { entryFiles, readEntries } from "./entries.ts";
 import { byVersion, GitHub, problemsOfManifest } from "./registry.ts";
