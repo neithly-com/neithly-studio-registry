@@ -135,7 +135,7 @@ export class GitHub {
   }
 
   private async fetch(url: string, api = false) {
-    const headers: Record<string, string> = { "User-Agent": "nocode-registry" };
+    const headers: Record<string, string> = { "User-Agent": "neithly-studio-registry" };
     if (api) headers.Accept = "application/vnd.github+json";
     if (api && this.token) headers.Authorization = `Bearer ${this.token}`;
     const response = await this.get(url, { headers, signal: AbortSignal.timeout(60_000) });
@@ -158,7 +158,7 @@ export class GitHub {
   /** Whether `login` shows that they belong to the organization `owner`. */
   async isPublicMember(owner: string, login: string) {
     const response = await this.get(`https://api.github.com/orgs/${owner}/public_members/${login}`, {
-      headers: { "User-Agent": "nocode-registry", Accept: "application/vnd.github+json" },
+      headers: { "User-Agent": "neithly-studio-registry", Accept: "application/vnd.github+json" },
       signal: AbortSignal.timeout(60_000),
     });
     return response.status === 204;

@@ -51,7 +51,7 @@ jobs:
       - if: steps.entries.outputs.releases != '[]'
         uses: actions/checkout@v7
         with:
-          repository: neithly-com/nocode-platform
+          repository: neithly-com/neithly-studio
           ref: ${{ vars.NOCODE_REF || 'dev' }}
           path: tool
 

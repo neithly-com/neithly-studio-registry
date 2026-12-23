@@ -3,7 +3,7 @@ name: Index
 # Rebuilds index.json from the entries and the releases of their repositories, and publishes it on
 # GitHub Pages (Settings > Pages > Source: GitHub Actions). Every hour, on a change of main, and
 # when a repository tells it a release is out:
-#   gh api repos/neithly-com/nocode-registry/dispatches -f event_type=extension-released
+#   gh api repos/neithly-com/neithly-studio-registry/dispatches -f event_type=extension-released
 on:
   schedule:
     - cron: "17 * * * *"
