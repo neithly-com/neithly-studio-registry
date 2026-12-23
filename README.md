@@ -91,6 +91,11 @@ gh api repos/neithly-com/nocode-registry/dispatches -f event_type=extension-rele
 }
 ```
 
+## Licence
+
+[BSD Zero Clause](LICENSE) (`0BSD`) for every file here. An extension listed keeps the licence of its
+own repository.
+
 ## Develop
 
 Node 24 runs the scripts as they are, with no dependency: `npm test`,
