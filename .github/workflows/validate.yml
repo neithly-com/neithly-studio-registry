@@ -60,6 +60,12 @@ jobs:
         with:
           directory: tool
 
+      # The page of `extension preview` that the CLI carries is built by the console, which imports
+      # the API client and the route tree that `generate` writes (they are not in git).
+      - if: steps.entries.outputs.releases != '[]'
+        name: Generate the client of the console
+        run: pnpm --dir tool turbo run generate --filter=@repo/web
+
       - if: steps.entries.outputs.releases != '[]'
         name: Build the neithly-studio command
         run: pnpm --dir tool --filter @repo/cli build

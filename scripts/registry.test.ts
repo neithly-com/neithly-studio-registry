@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { describe, it } from "node:test";
-import { buildIndex, GitHub, inRange, problemsOfManifest, readEntry, type Read } from "./registry.ts";
+import { appKindFacts, buildIndex, GitHub, inRange, problemsOfManifest, readEntry, type Read } from "./registry.ts";
 
 const entry = (text: object, file = "registry/acme/hello.json") =>
   readEntry(file, JSON.stringify(text));
@@ -161,5 +161,55 @@ describe("the index", () => {
     const index = await buildIndex([read], github, undefined, (line) => lines.push(line));
     assert.deepEqual(index.extensions, []);
     assert.deepEqual(lines, ["acme/hello: no release to list"]);
+  });
+});
+
+describe("what an application type is made in", () => {
+  const kind = (more: object = {}) =>
+    JSON.stringify({
+      manifest: 2,
+      kind: "app-kind",
+      id: "acme/hello",
+      name: "Hello",
+      version: "1.0.0",
+      appKind: {
+        family: "api",
+        language: "python",
+        toolchain: [
+          { name: "python", version: "3.13.18", downloads: {} },
+          { name: "uv", version: "0.14.0", downloads: {} },
+        ],
+      },
+      ...more,
+    });
+  const build = async (files: Record<string, string>) => {
+    const { github } = fakeGitHub({ "v1.0.0": { commit: "a1", files } });
+    const [hello] = (await buildIndex([read], github, undefined, () => {})).extensions;
+    return hello!.versions[0]!;
+  };
+
+  it("copies the family, the language and the tools, and nothing else of the toolchain", async () => {
+    const version = await build({ "modules/hello/extension.json": kind() });
+    assert.equal(version.family, "api");
+    assert.equal(version.language, "python");
+    assert.deepEqual(version.tools, [
+      { name: "python", version: "3.13.18" },
+      { name: "uv", version: "0.14.0" },
+    ]);
+  });
+
+  it("leaves them out for a module, and for an application type that gives none", async () => {
+    const module = await build({ "modules/hello/extension.json": manifestAt("1.0.0") });
+    assert.deepEqual([module.family, module.language, module.tools], [undefined, undefined, undefined]);
+    const bare = await build({
+      "modules/hello/extension.json": kind({ appKind: { family: "web", language: "typescript" } }),
+    });
+    assert.deepEqual([bare.family, bare.language, bare.tools], ["web", "typescript", undefined]);
+    assert.equal("tools" in bare, false);
+  });
+
+  it("takes only what is well formed", () => {
+    assert.deepEqual(appKindFacts("api"), {});
+    assert.deepEqual(appKindFacts({ family: 3, language: ["x"], toolchain: [{ name: "uv" }, null, "uv"] }), {});
   });
 });
