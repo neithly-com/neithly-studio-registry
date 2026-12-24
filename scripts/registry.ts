@@ -89,6 +89,23 @@ export function problemsOfManifest(manifest: unknown, owner: string, name: strin
   return problems;
 }
 
+/** The family, language and tools of an `appKind` block, each only when it is well formed. */
+export function appKindFacts(block: unknown): Pick<Version, "family" | "language" | "tools"> {
+  if (typeof block !== "object" || block === null) return {};
+  const { family, language, toolchain } = block as Record<string, unknown>;
+  const tools = Array.isArray(toolchain)
+    ? toolchain.flatMap((tool: unknown) => {
+        const { name, version } = (tool ?? {}) as Record<string, unknown>;
+        return typeof name === "string" && typeof version === "string" ? [{ name, version }] : [];
+      })
+    : [];
+  return {
+    ...(typeof family === "string" ? { family } : {}),
+    ...(typeof language === "string" ? { language } : {}),
+    ...(tools.length > 0 ? { tools } : {}),
+  };
+}
+
 function numbers(version: string) {
   return version.split(".").map(Number) as [number, number, number];
 }
@@ -224,6 +241,14 @@ export interface Version {
   targets: string[];
   permissions: Record<string, string[]>;
   engines: Record<string, string>;
+  /**
+   * What an application type is made in, copied from `appKind` of its manifest so a card can say it
+   * without installing: its family (`api`, `web`), its language, and the tools it needs. Absent for
+   * a module, and for an index built before they were published: a reader takes them as unknown.
+   */
+  family?: string;
+  language?: string;
+  tools?: { name: string; version: string }[];
   revoked: boolean;
   verified: boolean;
   /** The addresses a page shows, each pinned to the commit of the version. */
@@ -349,6 +374,7 @@ export async function buildIndex(
         targets: (manifest.targets as string[] | undefined) ?? [],
         permissions: (manifest.permissions as Record<string, string[]> | undefined) ?? {},
         engines: (manifest.engines as Record<string, string> | undefined) ?? {},
+        ...appKindFacts(manifest.appKind),
         revoked: entry.revoked?.includes(version) ?? false,
         verified: entry.verified !== undefined && inRange(version, entry.verified),
         docs: {

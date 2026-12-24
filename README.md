@@ -81,6 +81,8 @@ gh api repos/neithly-com/neithly-studio-registry/dispatches -f event_type=extens
           "targets": ["nestjs"],
           "permissions": { "tables": ["…"], "routes": ["POST /auth/login"], "env": ["…"] },
           "engines": { "plan": "1" },
+          // Only for an application type, copied from its `appKind`; optional, so an older index lacks them.
+          // "family": "api", "language": "python", "tools": [{ "name": "uv", "version": "0.14.0" }],
           "revoked": false,
           "verified": true,
           "docs": { "icon": "…", "banner": null, "screenshots": [], "readme": "…", "changelog": null, "locales": { "fr": "…" } }
