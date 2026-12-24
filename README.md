@@ -81,6 +81,11 @@ gh api repos/neithly-com/neithly-studio-registry/dispatches -f event_type=extens
           "targets": ["nestjs"],
           "permissions": { "tables": ["…"], "routes": ["POST /auth/login"], "env": ["…"] },
           "engines": { "plan": "1" },
+          // Copied from the manifest, only when it has them: the tool reads them before it downloads.
+          "provides": ["auth.user@1"],
+          "requires": [{ "extension": "neithly-com/permissions", "range": "^1.0.0" }],
+          "conflicts": [{ "extension": "acme/auth-express", "reason": { "en": "…", "fr": "…" } }],
+          "integrates": [{ "extension": "neithly-com/mailer" }],
           "revoked": false,
           "verified": true,
           "docs": { "icon": "…", "banner": null, "screenshots": [], "readme": "…", "changelog": null, "locales": { "fr": "…" } }
