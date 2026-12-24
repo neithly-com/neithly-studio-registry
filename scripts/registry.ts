@@ -12,6 +12,46 @@ export interface Entry {
   verified?: string;
   /** Versions taken back: still listed, never offered. */
   revoked?: string[];
+  /** Said by the maintainers of the registry when the author no longer answers; wins over the manifest. */
+  maintenance?: Maintenance;
+}
+
+/** What says that an extension is no longer looked after (ADR 0091, feature #1605). */
+export interface Maintenance {
+  status: "unmaintained";
+  /** A sentence for the people who use it. */
+  message?: string;
+  /** `owner/name` of the extension to use instead, when there is one. */
+  replacedBy?: string;
+  /** The day it was said, `YYYY-MM-DD`. */
+  since?: string;
+}
+
+const ID = /^[a-z0-9][a-z0-9-]{0,62}\/[a-z0-9][a-z0-9-]{0,62}$/;
+const DAY = /^\d{4}-\d{2}-\d{2}$/;
+const MAINTENANCE_KEYS = new Set(["status", "message", "replacedBy", "since"]);
+
+/** Why `value` is not a `maintenance` block, as sentences starting with `where`. */
+export function problemsOfMaintenance(value: unknown, where: string): string[] {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) {
+    return [`${where}: maintenance is an object`];
+  }
+  const m = value as Record<string, unknown>;
+  const problems: string[] = [];
+  for (const key of Object.keys(m)) {
+    if (!MAINTENANCE_KEYS.has(key)) problems.push(`${where}: unknown field maintenance.${key}`);
+  }
+  if (m.status !== "unmaintained") problems.push(`${where}: maintenance.status is "unmaintained"`);
+  if (m.message !== undefined && (typeof m.message !== "string" || m.message.length > 300)) {
+    problems.push(`${where}: maintenance.message is a text of at most 300 characters`);
+  }
+  if (m.replacedBy !== undefined && (typeof m.replacedBy !== "string" || !ID.test(m.replacedBy))) {
+    problems.push(`${where}: maintenance.replacedBy is owner/name, in lowercase`);
+  }
+  if (m.since !== undefined && (typeof m.since !== "string" || !DAY.test(m.since))) {
+    problems.push(`${where}: maintenance.since is a day, as 2026-12-24`);
+  }
+  return problems;
 }
 
 export interface Read {
@@ -24,7 +64,7 @@ const NAME = /^[a-z0-9][a-z0-9-]{0,62}$/;
 const REPOSITORY = /^[A-Za-z0-9][A-Za-z0-9-]*\/[A-Za-z0-9._-]+$/;
 const VERSION = /^\d+\.\d+\.\d+$/;
 const RANGE = /^(?:(?:>=|>|<=|<|=)?\d+\.\d+\.\d+)(?: (?:>=|>|<=|<)\d+\.\d+\.\d+)*$/;
-const KEYS = new Set(["repository", "path", "verified", "revoked"]);
+const KEYS = new Set(["repository", "path", "verified", "revoked", "maintenance"]);
 
 /** The entry of `file` (its path in this repository), or why it is refused. */
 export function readEntry(file: string, text: string): Read | { problems: string[] } {
@@ -69,6 +109,12 @@ export function readEntry(file: string, text: string): Read | { problems: string
   ) {
     problems.push(`${file}: revoked is a list of versions`);
   }
+  if (entry.maintenance !== undefined) {
+    problems.push(...problemsOfMaintenance(entry.maintenance, file));
+    if (entry.maintenance.replacedBy === `${owner}/${name}`) {
+      problems.push(`${file}: an extension cannot be replaced by itself`);
+    }
+  }
   return problems.length > 0 ? { problems } : { owner, name, entry };
 }
 
@@ -86,6 +132,12 @@ export function problemsOfManifest(manifest: unknown, owner: string, name: strin
   }
   if (typeof m.kind !== "string") problems.push("extension.json: no kind");
   if (typeof m.name !== "string") problems.push("extension.json: no name");
+  if (m.maintenance !== undefined) {
+    problems.push(...problemsOfMaintenance(m.maintenance, "extension.json"));
+    if (m.maintenance && (m.maintenance as Maintenance).replacedBy === `${owner}/${name}`) {
+      problems.push("extension.json: an extension cannot be replaced by itself");
+    }
+  }
   return problems;
 }
 
@@ -258,8 +310,15 @@ export interface Listed {
   /** Not counted yet: the tool reports no installs. */
   installs: number | null;
   latest: string;
+  /** Said by the author or the registry, null when nobody did. Never guessed. */
+  maintenance: (Maintenance & { by: "author" | "registry" }) | null;
+  /** What the index sees by itself: a hint, never a declaration. */
+  signals: { lastRelease: string | null; stale: boolean };
   versions: Version[];
 }
+
+/** No release for this long, and the index says so as a hint (not a declaration). */
+export const STALE_AFTER_DAYS = 365;
 
 export interface Index {
   index: 1;
@@ -293,6 +352,7 @@ export async function buildIndex(
     }
   }
   const extensions: Listed[] = [];
+  const now = Date.now();
   for (const { owner, name, entry } of entries) {
     const versions: Version[] = [];
     const manifests = new Map<string, Record<string, unknown>>();
@@ -381,6 +441,13 @@ export async function buildIndex(
     const badges: Listed["badges"] = [];
     if (OFFICIAL.has(owner)) badges.push("official");
     if (latest.verified) badges.push("verified");
+    const lastRelease = versions.map((version) => version.published).filter((day) => day !== null).sort().at(-1) ?? null;
+    const declared = manifest.maintenance as Maintenance | undefined;
+    const maintenance: Listed["maintenance"] = entry.maintenance
+      ? { ...entry.maintenance, by: "registry" }
+      : declared
+        ? { ...declared, by: "author" }
+        : null;
     extensions.push({
       id: manifest.id as string,
       key: `${owner}--${name}`,
@@ -398,6 +465,12 @@ export async function buildIndex(
       badges,
       installs: null,
       latest: latest.version,
+      maintenance,
+      signals: {
+        lastRelease,
+        stale:
+          lastRelease !== null && now - Date.parse(lastRelease) > STALE_AFTER_DAYS * 86_400_000,
+      },
       versions,
     });
   }

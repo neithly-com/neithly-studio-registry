@@ -34,5 +34,13 @@ export async function readEntries(files: string[], root = ".") {
     if (first) problems.push(`${owner}/${name}: ${entry.repository}/${entry.path} is ${first} already`);
     else seen.set(where, `${owner}/${name}`);
   }
+  // A replacement the registry does not list is a dead link in every card that shows it.
+  const listed = new Set(entries.map(({ owner, name }) => `${owner}/${name}`));
+  for (const { owner, name, entry } of entries) {
+    const target = entry.maintenance?.replacedBy;
+    if (target !== undefined && !listed.has(target)) {
+      problems.push(`${owner}/${name}: maintenance.replacedBy ${target} is not listed`);
+    }
+  }
   return { entries, problems };
 }

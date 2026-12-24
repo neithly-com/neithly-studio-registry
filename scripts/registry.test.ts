@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { describe, it } from "node:test";
+import { readEntries } from "./entries.ts";
 import { buildIndex, GitHub, inRange, problemsOfManifest, readEntry, type Read } from "./registry.ts";
 
 const entry = (text: object, file = "registry/acme/hello.json") =>
@@ -161,5 +162,54 @@ describe("the index", () => {
     const index = await buildIndex([read], github, undefined, (line) => lines.push(line));
     assert.deepEqual(index.extensions, []);
     assert.deepEqual(lines, ["acme/hello: no release to list"]);
+  });
+});
+
+describe("the maintenance of an extension", () => {
+  const unmaintained = { status: "unmaintained", message: "Use Magic Link.", replacedBy: "acme/magic", since: "2026-12-03" };
+
+  it("is read from an entry, and refused when it is not well formed", () => {
+    assert.ok("entry" in entry({ repository: "acme/x", path: "", maintenance: unmaintained })!);
+    const bad = entry({ repository: "acme/x", path: "", maintenance: { status: "gone", replacedBy: "Magic", since: "yesterday", other: 1 } });
+    assert.ok("problems" in bad);
+    assert.equal(bad.problems.length, 4);
+    assert.ok("problems" in entry({ repository: "acme/x", path: "", maintenance: { status: "unmaintained", replacedBy: "acme/hello" } }));
+  });
+
+  it("is read from the manifest of a release, and refused when it is not well formed", () => {
+    assert.deepEqual(problemsOfManifest(JSON.parse(manifestAt("1.0.0", { maintenance: unmaintained })), "acme", "hello"), []);
+    assert.equal(problemsOfManifest(JSON.parse(manifestAt("1.0.0", { maintenance: { status: "x" } })), "acme", "hello").length, 1);
+  });
+
+  it("is listed with who said it; the registry wins over the author", async () => {
+    const repository = {
+      "v1.0.0": { commit: "a1", files: { "modules/hello/extension.json": manifestAt("1.0.0", { maintenance: unmaintained }) } },
+    };
+    const { github } = fakeGitHub(repository);
+    const author = { ...read, entry: { repository: "acme/extensions", path: "modules/hello" } };
+    const [byAuthor] = (await buildIndex([author], github, undefined, () => {})).extensions;
+    assert.deepEqual(byAuthor!.maintenance, { ...unmaintained, by: "author" });
+    const registry = { ...author, entry: { ...author.entry, maintenance: { status: "unmaintained" as const, message: "No answer." } } };
+    const [byRegistry] = (await buildIndex([registry], github, undefined, () => {})).extensions;
+    assert.deepEqual(byRegistry!.maintenance, { status: "unmaintained", message: "No answer.", by: "registry" });
+  });
+
+  it("says nothing when nobody did, and hints at a release older than a year", async () => {
+    const { github } = fakeGitHub({ "v1.0.0": { commit: "a1", files: { "modules/hello/extension.json": manifestAt("1.0.0") } } });
+    const [hello] = (await buildIndex([{ ...read, entry: { repository: "acme/extensions", path: "modules/hello" } }], github, undefined, () => {})).extensions;
+    assert.equal(hello!.maintenance, null);
+    // The fake GitHub dates every commit 2026-12-20: recent.
+    assert.deepEqual(hello!.signals, { lastRelease: "2026-12-20T00:00:00Z", stale: false });
+  });
+
+  it("refuses a replacement the registry does not list", async () => {
+    const text = JSON.stringify({ repository: "acme/x", path: "", maintenance: unmaintained });
+    const { mkdtemp, mkdir, writeFile } = await import("node:fs/promises");
+    const { tmpdir } = await import("node:os");
+    const root = await mkdtemp(`${tmpdir()}/registry-`);
+    await mkdir(`${root}/registry/acme`, { recursive: true });
+    await writeFile(`${root}/registry/acme/old.json`, text);
+    const { problems } = await readEntries(["registry/acme/old.json"], root);
+    assert.deepEqual(problems, ["acme/old: maintenance.replacedBy acme/magic is not listed"]);
   });
 });
