@@ -48,6 +48,45 @@ describe("a manifest", () => {
   });
 });
 
+describe("the relations of a manifest (ADR 0091 of the tool)", () => {
+  const manifest = { manifest: 2, id: "acme/hello", version: "1.0.0", kind: "module", name: "Hello" };
+  const listed = new Set(["acme/hello", "acme/other", "neithly-com/basic-auth"]);
+  const reason = { en: "No.", fr: "Non." };
+
+  it("accepts relations to extensions the registry lists", () => {
+    const requires = [{ extension: "acme/other", range: "^1.0.0" }];
+    assert.deepEqual(problemsOfManifest({ ...manifest, requires }, "acme", "hello", listed), []);
+  });
+
+  it("refuses an extension no entry lists, itself, and a contradiction", () => {
+    const found = problemsOfManifest(
+      {
+        ...manifest,
+        requires: [{ extension: "acme/gone" }, { extension: "acme/hello" }, { extension: "acme/other" }],
+        conflicts: [{ extension: "acme/other", reason }],
+      },
+      "acme",
+      "hello",
+      listed,
+    );
+    assert.deepEqual(found, [
+      "extension.json: requires names acme/gone, which no entry of the registry lists",
+      "extension.json: requires names the extension itself",
+      "extension.json: acme/other is both required and declared incompatible",
+    ]);
+  });
+
+  it("keeps an official extension from needing one of someone else", () => {
+    const found = problemsOfManifest(
+      { ...manifest, id: "neithly-com/hello", requires: [{ extension: "acme/other" }] },
+      "neithly-com",
+      "hello",
+      listed,
+    );
+    assert.deepEqual(found, ["extension.json: an official extension needs official ones only: acme/other"]);
+  });
+});
+
 describe("a range", () => {
   it("holds each of its bounds", () => {
     assert.equal(inRange("1.4.0", ">=1.0.0 <2.0.0"), true);

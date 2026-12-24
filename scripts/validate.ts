@@ -16,6 +16,7 @@ const author = process.env.PR_AUTHOR?.toLowerCase();
 const maintainer =
   process.env.PR_FROM_HERE === "true" ||
   ["OWNER", "MEMBER", "COLLABORATOR"].includes(process.env.PR_ASSOCIATION ?? "");
+const listed = new Set(entries.map((each) => `${each.owner}/${each.name}`.toLowerCase()));
 const releases: { id: string; repository: string; tag: string; commit: string; path: string }[] = [];
 
 for (const { owner, name, entry } of entries) {
@@ -40,7 +41,7 @@ for (const { owner, name, entry } of entries) {
       problems.push(`${id}: no extension.json in ${entry.path || "the root"} at ${latest.name}`);
       continue;
     }
-    const found = problemsOfManifest(JSON.parse(text), owner, name);
+    const found = problemsOfManifest(JSON.parse(text), owner, name, listed);
     if (found.length > 0) {
       problems.push(...found.map((problem) => `${id}@${latest.name}: ${problem}`));
       continue;

@@ -72,8 +72,69 @@ export function readEntry(file: string, text: string): Read | { problems: string
   return problems.length > 0 ? { problems } : { owner, name, entry };
 }
 
+/** The relations a manifest names, as the index copies them. */
+function relationsOf(manifest: Record<string, unknown>) {
+  return Object.fromEntries(
+    (["provides", "requires", "conflicts", "integrates"] as const).flatMap((key) =>
+      Array.isArray(manifest[key]) ? [[key, manifest[key]]] : [],
+    ),
+  );
+}
+
+const RELATIONS = ["requires", "conflicts", "integrates"] as const;
+
+/**
+ * What the relations of a release say that the registry can tell alone (ADR 0091 of the tool):
+ * the shape, an extension no entry lists, an official one that needs one of someone else, a
+ * manifest that contradicts itself. The tool reads them again at the install: this stops a release
+ * nobody could add before it is listed. `listed` is the id of every entry, none to skip that check.
+ */
+export function problemsOfRelations(
+  m: Record<string, unknown>,
+  owner: string,
+  name: string,
+  listed?: ReadonlySet<string>,
+): string[] {
+  const problems: string[] = [];
+  const self = `${owner}/${name}`;
+  const named = new Map<string, Set<string>>();
+  for (const relation of RELATIONS) {
+    const list = m[relation];
+    if (list === undefined) continue;
+    if (!Array.isArray(list) || list.length > 10) {
+      problems.push(`extension.json: ${relation} is a list of ten entries at most`);
+      continue;
+    }
+    const ids = new Set<string>();
+    for (const each of list as Record<string, unknown>[]) {
+      const id = typeof each?.extension === "string" ? each.extension.toLowerCase() : undefined;
+      if (id === undefined) continue;
+      ids.add(id);
+      if (id === self) problems.push(`extension.json: ${relation} names the extension itself`);
+      if (listed && !listed.has(id)) {
+        problems.push(`extension.json: ${relation} names ${id}, which no entry of the registry lists`);
+      }
+      if (relation === "requires" && owner === "neithly-com" && !id.startsWith("neithly-com/")) {
+        problems.push(`extension.json: an official extension needs official ones only: ${id}`);
+      }
+    }
+    named.set(relation, ids);
+  }
+  for (const id of named.get("requires") ?? []) {
+    if (named.get("conflicts")?.has(id)) {
+      problems.push(`extension.json: ${id} is both required and declared incompatible`);
+    }
+  }
+  return problems;
+}
+
 /** Why `manifest`, read at a release of the entry, cannot be listed, if it cannot. */
-export function problemsOfManifest(manifest: unknown, owner: string, name: string): string[] {
+export function problemsOfManifest(
+  manifest: unknown,
+  owner: string,
+  name: string,
+  listed?: ReadonlySet<string>,
+): string[] {
   if (typeof manifest !== "object" || manifest === null) return ["extension.json is not an object"];
   const m = manifest as Record<string, unknown>;
   const problems: string[] = [];
@@ -86,6 +147,7 @@ export function problemsOfManifest(manifest: unknown, owner: string, name: strin
   }
   if (typeof m.kind !== "string") problems.push("extension.json: no kind");
   if (typeof m.name !== "string") problems.push("extension.json: no name");
+  problems.push(...problemsOfRelations(m, owner, name, listed));
   return problems;
 }
 
@@ -224,6 +286,14 @@ export interface Version {
   targets: string[];
   permissions: Record<string, string[]>;
   engines: Record<string, string>;
+  /**
+   * How the version knows the others, copied from its manifest so that the tool reads them before
+   * it downloads anything (ADR 0091). Absent when the manifest says nothing.
+   */
+  provides?: string[];
+  requires?: unknown[];
+  conflicts?: unknown[];
+  integrates?: unknown[];
   revoked: boolean;
   verified: boolean;
   /** The addresses a page shows, each pinned to the commit of the version. */
@@ -293,6 +363,7 @@ export async function buildIndex(
     }
   }
   const extensions: Listed[] = [];
+  const listed = new Set(entries.map(({ owner, name }) => `${owner}/${name}`.toLowerCase()));
   for (const { owner, name, entry } of entries) {
     const versions: Version[] = [];
     const manifests = new Map<string, Record<string, unknown>>();
@@ -325,7 +396,7 @@ export async function buildIndex(
         log(`${owner}/${name}@${tag.name}: extension.json is not JSON`);
         continue;
       }
-      const problems = problemsOfManifest(manifest, owner, name);
+      const problems = problemsOfManifest(manifest, owner, name, listed);
       if (problems.length > 0) {
         log(`${owner}/${name}@${tag.name}: ${problems.join("; ")}`);
         continue;
@@ -349,6 +420,7 @@ export async function buildIndex(
         targets: (manifest.targets as string[] | undefined) ?? [],
         permissions: (manifest.permissions as Record<string, string[]> | undefined) ?? {},
         engines: (manifest.engines as Record<string, string> | undefined) ?? {},
+        ...relationsOf(manifest),
         revoked: entry.revoked?.includes(version) ?? false,
         verified: entry.verified !== undefined && inRange(version, entry.verified),
         docs: {
