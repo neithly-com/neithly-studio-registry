@@ -43,6 +43,9 @@ gh api repos/neithly-com/neithly-studio-registry/dispatches -f event_type=extens
 - `"verified": ">=1.0.0 <2.0.0"` in an entry: the versions checked by hand. Given by the
   maintainers only.
 - `"revoked": ["1.2.0"]`: versions taken back. Still listed, never offered.
+- `"maintenance": { "status": "unmaintained", "message": "…", "replacedBy": "<owner>/<name>", "since": "2026-12-24" }`
+  in an entry: said by the maintainers when the author no longer answers. It wins over the same
+  block an author writes in `extension.json`. `replacedBy` must be listed here. Lifted by removing it.
 - The extensions of `neithly-com` carry the badge `official`.
 
 ## index.json
@@ -69,6 +72,8 @@ gh api repos/neithly-com/neithly-studio-registry/dispatches -f event_type=extens
       "badges": ["official", "verified"],
       "installs": null, // not counted yet
       "latest": "1.1.0", // the newest version not revoked
+      "maintenance": null, // or { status, message?, replacedBy?, since?, by: "author" | "registry" }
+      "signals": { "lastRelease": "2026-12-20T19:00:00Z", "stale": false }, // a hint (no release for 365 days), never a declaration
       "versions": [
         {
           "version": "1.1.0",
