@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { describe, it } from "node:test";
-import { appKindFacts, buildIndex, GitHub, inRange, problemsOfManifest, readEntry, type Read } from "./registry.ts";
+import { appKindFacts, buildIndex, GitHub, inRange, problemsOfChange, problemsOfManifest, readEntry, type Read } from "./registry.ts";
 
 const entry = (text: object, file = "registry/acme/hello.json") =>
   readEntry(file, JSON.stringify(text));
@@ -15,9 +15,11 @@ describe("an entry", () => {
     });
   });
 
-  it("names a repository of its owner only", () => {
+  it("may name a repository of another account: the id is fixed, the repository moves", () => {
     assert.deepEqual(entry({ repository: "someone/extensions", path: "" }), {
-      problems: ["registry/acme/hello.json: someone/extensions is not a repository of acme"],
+      owner: "acme",
+      name: "hello",
+      entry: { repository: "someone/extensions", path: "" },
     });
   });
 
@@ -45,6 +47,29 @@ describe("a manifest", () => {
 
   it("is of manifest 2, with a version", () => {
     assert.equal(problemsOfManifest({ ...manifest, manifest: 1, version: "1" }, "acme", "hello").length, 2);
+  });
+});
+
+describe("the change an entry makes", () => {
+  const same = { repository: "acme/extensions" };
+
+  it("is a first publication from a repository of the owner of the id", () => {
+    assert.deepEqual(problemsOfChange("acme", "hello", same, undefined, false), []);
+    assert.deepEqual(problemsOfChange("acme", "hello", { repository: "Acme/other" }, undefined, false), []);
+    assert.equal(problemsOfChange("acme", "hello", { repository: "someone/ext" }, undefined, false).length, 1);
+  });
+
+  it("leaves the repository of a published id as it is, whoever the owner of the repository is", () => {
+    assert.deepEqual(problemsOfChange("acme", "hello", { repository: "ACME/extensions" }, same, false), []);
+    // The account acme was renamed and someone took the name: they cannot point the id at themselves.
+    assert.equal(problemsOfChange("acme", "hello", { repository: "acme/hello" }, { repository: "newacme/hello" }, false).length, 1);
+  });
+
+  it("lets the maintainers move an id to the repository of another account, a person's or an organization's", () => {
+    assert.deepEqual(problemsOfChange("alice", "hello", { repository: "acme/hello" }, { repository: "alice/hello" }, true), []);
+    const refused = problemsOfChange("alice", "hello", { repository: "acme/hello" }, { repository: "alice/hello" }, false);
+    assert.equal(refused.length, 1);
+    assert.match(refused[0]!, /reviewed by the maintainers/);
   });
 });
 

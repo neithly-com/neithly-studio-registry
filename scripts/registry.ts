@@ -48,10 +48,9 @@ export function readEntry(file: string, text: string): Read | { problems: string
   }
   if (typeof entry.repository !== "string" || !REPOSITORY.test(entry.repository)) {
     problems.push(`${file}: repository is owner/name on GitHub`);
-  } else if (entry.repository.split("/")[0]!.toLowerCase() !== owner) {
-    // The folder says whose the extension is: another's repository would pass for theirs.
-    problems.push(`${file}: ${entry.repository} is not a repository of ${owner}`);
   }
+  // Whose repository it is is judged by `problemsOfChange`, against what the entry was: the id is
+  // fixed at its first publication and the repository may move since.
   if (
     typeof entry.path !== "string" ||
     entry.path.startsWith("/") ||
@@ -70,6 +69,35 @@ export function readEntry(file: string, text: string): Read | { problems: string
     problems.push(`${file}: revoked is a list of versions`);
   }
   return problems.length > 0 ? { problems } : { owner, name, entry };
+}
+
+/**
+ * Why an entry cannot become `entry` from `previous` (undefined for a new one), if it cannot. The
+ * id, `owner/name` of its file, is fixed for good at the first publication: from a repository of
+ * its owner. Afterwards only the link to the repository changes, when the extension moves to
+ * another account, a person's or an organization's, and that is a change the maintainers review:
+ * someone who takes the old name on GitHub gets nothing, as the tool follows this link and not the
+ * name of the account.
+ */
+export function problemsOfChange(
+  owner: string,
+  name: string,
+  entry: Pick<Entry, "repository">,
+  previous: Pick<Entry, "repository"> | undefined,
+  maintainer: boolean,
+): string[] {
+  const id = `${owner}/${name}`;
+  if (maintainer) return [];
+  if (previous === undefined) {
+    return entry.repository.split("/")[0]!.toLowerCase() === owner
+      ? []
+      : [`${id}: a first publication is from a repository of ${owner}, not ${entry.repository}`];
+  }
+  return entry.repository.toLowerCase() === previous.repository.toLowerCase()
+    ? []
+    : [
+        `${id}: moving it from ${previous.repository} to ${entry.repository} is reviewed by the maintainers of this repository: open an issue`,
+      ];
 }
 
 /** Why `manifest`, read at a release of the entry, cannot be listed, if it cannot. */
