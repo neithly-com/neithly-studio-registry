@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { describe, it } from "node:test";
-import { appKindFacts, buildIndex, GitHub, inRange, problemsOfChange, problemsOfManifest, readEntry, type Read } from "./registry.ts";
+import { appKindFacts, buildIndex, GitHub, inRange, problemsOfChange, problemsOfManifest, problemsOfRemoval, readEntry, type Read } from "./registry.ts";
 
 const entry = (text: object, file = "registry/acme/hello.json") =>
   readEntry(file, JSON.stringify(text));
@@ -76,6 +76,26 @@ describe("the change an entry makes", () => {
     const refused = problemsOfChange("alice", "hello", { repository: "acme/hello", repositoryId: 1 }, { repository: "alice/hello", repositoryId: 1 }, false);
     assert.equal(refused.length, 1);
     assert.match(refused[0]!, /reviewed by the maintainers/);
+  });
+});
+
+describe("the id of the repository of an entry", () => {
+  it("is the number GitHub gives, a whole number above 0", () => {
+    for (const repositoryId of [undefined, 0, -3, 1.5, "42", null]) {
+      const read = entry({ repository: "acme/x", path: "", repositoryId });
+      assert.ok("problems" in read, String(repositoryId));
+      assert.match((read as { problems: string[] }).problems[0]!, /repositoryId is the number GitHub gives/);
+    }
+    assert.ok(!("problems" in entry({ repository: "acme/x", path: "", repositoryId: 42 })));
+  });
+});
+
+describe("an id whose entry was removed", () => {
+  it("is taken: a new entry of it is for the maintainers, a changed one is judged as a change", () => {
+    assert.equal(problemsOfRemoval("acme", "hello", undefined, true, false).length, 1);
+    assert.deepEqual(problemsOfRemoval("acme", "hello", undefined, true, true), []);
+    assert.deepEqual(problemsOfRemoval("acme", "hello", undefined, false, false), []);
+    assert.deepEqual(problemsOfRemoval("acme", "hello", { repository: "acme/x" }, true, false), []);
   });
 });
 

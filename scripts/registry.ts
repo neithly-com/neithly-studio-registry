@@ -109,6 +109,19 @@ export function problemsOfChange(
       ];
 }
 
+/** Why a new entry of an id whose entry was removed once cannot be added, if it cannot. */
+export function problemsOfRemoval(
+  owner: string,
+  name: string,
+  previous: unknown,
+  removedBefore: boolean,
+  maintainer: boolean,
+): string[] {
+  return !maintainer && previous === undefined && removedBefore
+    ? [`${owner}/${name}: this id was listed before and its entry removed: open an issue`]
+    : [];
+}
+
 /** Why `manifest`, read at a release of the entry, cannot be listed, if it cannot. */
 export function problemsOfManifest(manifest: unknown, owner: string, name: string): string[] {
   if (typeof manifest !== "object" || manifest === null) return ["extension.json is not an object"];

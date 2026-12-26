@@ -77,6 +77,7 @@ gh api repos/neithly-com/neithly-studio-registry/dispatches -f event_type=extens
       "license": "MIT",
       "homepage": null,
       "repository": "neithly-com/neithly-studio-extensions",
+      "repositoryId": 1503860221, // the number GitHub gives the repository
       "path": "modules/basic-auth",
       "icon": "https://raw.githubusercontent.com/…/assets/icon.png",
       "badges": ["official", "verified"],
