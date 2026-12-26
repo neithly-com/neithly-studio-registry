@@ -25,10 +25,11 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
-      # The merge of the pull request and its base, to see which entries it touches.
+      # The merge of the pull request and its history, to see which entries it touches and which
+      # ids were listed once.
       - uses: actions/checkout@v7
         with:
-          fetch-depth: 2
+          fetch-depth: 0
 
       - uses: actions/setup-node@v7
         with:
