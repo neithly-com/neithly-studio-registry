@@ -61,6 +61,12 @@ export function readEntry(file: string, text: string): Read | { problems: string
   }
   if (entry.verified !== undefined && (typeof entry.verified !== "string" || !RANGE.test(entry.verified))) {
     problems.push(`${file}: verified is a range of versions, as ">=1.0.0 <2.0.0"`);
+  } else if (
+    entry.verified !== undefined &&
+    !entry.verified.split(" ").some((bound) => !bound.startsWith(">"))
+  ) {
+    // Only what was read is verified: an open range would cover releases nobody has seen yet.
+    problems.push(`${file}: verified ends at a version that was checked, as ">=1.0.0 <=1.1.0"`);
   }
   if (
     entry.revoked !== undefined &&

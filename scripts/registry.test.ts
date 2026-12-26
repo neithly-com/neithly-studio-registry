@@ -29,6 +29,15 @@ describe("an entry", () => {
     assert.equal(read.problems.length, 3);
   });
 
+  it("refuses a verified range that a later version would fall in", () => {
+    for (const verified of [">=1.0.0", ">1.0.0"]) {
+      assert.ok("problems" in entry({ repository: "acme/x", path: "", verified }), verified);
+    }
+    for (const verified of [">=1.0.0 <2.0.0", "<=1.1.0", "=1.0.0", "1.0.0"]) {
+      assert.ok(!("problems" in entry({ repository: "acme/x", path: "", verified })), verified);
+    }
+  });
+
   it("refuses a file elsewhere, or an owner in capitals", () => {
     assert.ok("problems" in entry({ repository: "acme/x", path: "" }, "registry/hello.json"));
     assert.ok("problems" in entry({ repository: "Acme/x", path: "" }, "registry/Acme/hello.json"));
@@ -119,7 +128,7 @@ const manifestAt = (version: string, more: object = {}) =>
 const read: Read = {
   owner: "acme",
   name: "hello",
-  entry: { repository: "acme/extensions", path: "modules/hello", verified: ">=1.1.0", revoked: ["1.2.0"] },
+  entry: { repository: "acme/extensions", path: "modules/hello", verified: ">=1.1.0 <2.0.0", revoked: ["1.2.0"] },
 };
 
 describe("the index", () => {

@@ -1,5 +1,5 @@
 {
   "repository": "neithly-com/neithly-studio-extensions",
   "path": "modules/github-auth",
-  "verified": ">=1.0.0"
+  "verified": ">=1.0.0 <=1.1.0"
 }
