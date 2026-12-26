@@ -35,6 +35,10 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ github.token }}
       - run: cp README.md site/README.md
+      # The signed list of official extensions (ADR 0090): signed offline by the owner with
+      # `scripts/registry.ts` of neithly-studio, committed here, published as is. Absent until the
+      # first one is signed.
+      - run: test ! -f registry.json || cp registry.json site/registry.json
       - uses: actions/upload-pages-artifact@v5
         with:
           path: site
