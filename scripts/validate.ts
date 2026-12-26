@@ -4,7 +4,7 @@ import { execFile } from "node:child_process";
 import { appendFile } from "node:fs/promises";
 import { promisify } from "node:util";
 import { entryFiles, readEntries } from "./entries.ts";
-import { byVersion, GitHub, problemsOfChange, problemsOfManifest, readEntry } from "./registry.ts";
+import { byVersion, type Entry, GitHub, problemsOfChange, problemsOfManifest, problemsOfRemoval } from "./registry.ts";
 
 const all = await entryFiles();
 const asked = process.argv.slice(2).filter((file) => file.startsWith("registry/"));
@@ -34,8 +34,20 @@ async function previousEntry(owner: string, name: string) {
     }
     throw error;
   }
-  const read = readEntry(file, text);
-  return "problems" in read ? undefined : read.entry;
+  // As it was written, even before `repositoryId` was required: an entry without it differs from
+  // one with it, which is a change for the maintainers.
+  try {
+    return JSON.parse(text) as Pick<Entry, "repository" | "repositoryId">;
+  } catch {
+    return undefined;
+  }
+}
+/** Whether the history of this repository holds a deletion of the entry of an id. */
+async function wasRemoved(owner: string, name: string) {
+  const { stdout } = await promisify(execFile)("git", [
+    "log", "--diff-filter=D", "--format=%H", "-1", base!, "--", `registry/${owner}/${name}.json`,
+  ]);
+  return stdout.trim() !== "";
 }
 const releases: { id: string; repository: string; tag: string; commit: string; path: string }[] = [];
 
@@ -47,9 +59,17 @@ for (const { owner, name, entry } of entries) {
       problems.push(`${id}: ${author} is not ${owner}, nor a public member of it`);
       continue;
     }
+    const live = await github.repositoryId(entry.repository);
+    if (live !== entry.repositoryId) {
+      problems.push(`${id}: repositoryId is ${entry.repositoryId}, GitHub says ${live ?? "no public repository"} for ${entry.repository}`);
+      continue;
+    }
     // Only an entry a pull request touches has a change to judge.
     if (base !== undefined) {
-      const change = problemsOfChange(owner, name, entry, await previousEntry(owner, name), maintainer);
+      // An entry that was removed leaves its id taken: a new file of that id is for the maintainers.
+      const previous = await previousEntry(owner, name);
+      const removal = problemsOfRemoval(owner, name, previous, previous ? false : await wasRemoved(owner, name), maintainer);
+      const change = [...removal, ...problemsOfChange(owner, name, entry, previous, maintainer)];
       if (change.length > 0) {
         problems.push(...change);
         continue;

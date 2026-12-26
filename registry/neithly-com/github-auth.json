@@ -1,5 +1,6 @@
 {
   "repository": "neithly-com/neithly-studio-extensions",
+  "repositoryId": 1503860221,
   "path": "modules/github-auth",
   "verified": ">=1.0.0"
 }
