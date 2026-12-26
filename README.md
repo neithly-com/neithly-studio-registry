@@ -10,7 +10,8 @@ show its marketplace.
 ## List an extension
 
 1. Publish the extension in a public repository of yours: an `extension.json` of manifest 2 whose
-   `id` is `<owner>/<name>`, the owner being the owner of the repository. Check it with
+   `id` is `<owner>/<name>`, the owner being the owner of the repository **at this first publication**:
+   the id is then fixed for good. Check it with
    `neithly-studio extension check <folder>`.
 2. Tag a release of the repository (`v1.0.0`). Only tagged commits are listed.
 3. Open a pull request here that adds `registry/<owner>/<name>.json`, in lowercase:
@@ -27,6 +28,15 @@ show its marketplace.
 The **Validate** Action checks the entry (you are the owner, or a public member of the
 organization), reads `extension.json` at your latest release, and runs `neithly-studio extension check` on
 it. Once merged, the extension appears in `index.json` within the hour.
+
+## Move an extension
+
+The id of a listed extension never changes, even when its repository moves to another account (a
+person's or an organization's) or the account is renamed. Only `repository` in its entry changes,
+and only the maintainers of this repository do it: open an issue with the id and the new
+repository. The tool follows this link, not the name of the account, so whoever takes the old
+name on GitHub gets nothing; the same id published from another repository is refused by the tool
+and by **Validate**.
 
 ## Releases
 
