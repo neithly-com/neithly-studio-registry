@@ -13,7 +13,7 @@ export interface Entry {
    * index notes it and the tool compares it, so the link does not rest on the text of a name alone.
    */
   repositoryId: number;
-  /** The versions the maintainers checked by hand, as a range (`>=1.0.0 <2.0.0`). */
+  /** The versions the maintainers checked by hand, as a range (`>=1.0.0 <=1.1.0`). */
   verified?: string;
   /** Versions taken back: still listed, never offered. */
   revoked?: string[];
@@ -68,7 +68,13 @@ export function readEntry(file: string, text: string): Read | { problems: string
     problems.push(`${file}: path is a folder of the repository, "" for its root`);
   }
   if (entry.verified !== undefined && (typeof entry.verified !== "string" || !RANGE.test(entry.verified))) {
-    problems.push(`${file}: verified is a range of versions, as ">=1.0.0 <2.0.0"`);
+    problems.push(`${file}: verified is a range of versions, as ">=1.0.0 <=1.1.0"`);
+  } else if (
+    entry.verified !== undefined &&
+    !entry.verified.split(" ").some((bound) => /^(<=|=|\d)/.test(bound))
+  ) {
+    // Only what was read is verified: an open range would cover releases nobody has seen yet.
+    problems.push(`${file}: verified ends at a version that was checked, as ">=1.0.0 <=1.1.0"`);
   }
   if (
     entry.revoked !== undefined &&

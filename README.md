@@ -53,8 +53,9 @@ gh api repos/neithly-com/neithly-studio-registry/dispatches -f event_type=extens
 
 ## Maintainers
 
-- `"verified": ">=1.0.0 <2.0.0"` in an entry: the versions checked by hand. Given by the
-  maintainers only.
+- `"verified": ">=1.0.0 <=1.1.0"` in an entry: the versions checked by hand. Given by the
+  maintainers only. It ends at a version that was checked (`<=1.1.0`, not `<2.0.0`): a later release
+  is verified once the range is moved.
 - `"revoked": ["1.2.0"]`: versions taken back. Still listed, never offered.
 - The extensions of `neithly-com` carry the badge `official`.
 
