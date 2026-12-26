@@ -19,11 +19,13 @@ show its marketplace.
    ```json
    {
      "repository": "<owner>/<repository>",
+     "repositoryId": 123456789,
      "path": "modules/<name>"
    }
    ```
 
-   `path` is the folder of the extension in the repository, `""` for its root.
+   `repositoryId` is the number GitHub gives the repository: `gh api repos/<owner>/<repository> --jq .id`.
+   The index notes it and the tool compares it. `path` is the folder of the extension in the repository, `""` for its root.
 
 The **Validate** Action checks the entry (you are the owner, or a public member of the
 organization), reads `extension.json` at your latest release, and runs `neithly-studio extension check` on
@@ -34,9 +36,10 @@ it. Once merged, the extension appears in `index.json` within the hour.
 The id of a listed extension never changes, even when its repository moves to another account (a
 person's or an organization's) or the account is renamed. Only `repository` in its entry changes,
 and only the maintainers of this repository do it: open an issue with the id and the new
-repository. The tool follows this link, not the name of the account, so whoever takes the old
-name on GitHub gets nothing; the same id published from another repository is refused by the tool
-and by **Validate**.
+repository, before you rename your account or transfer the repository. The link names the
+repository by its number as well as by its name, and the tool follows the link: the same id
+published from another repository is refused by the tool and by **Validate**. The id of an entry
+that was removed stays taken: a new entry of that id is for the maintainers.
 
 ## Releases
 

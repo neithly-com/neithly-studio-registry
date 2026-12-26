@@ -8,6 +8,11 @@ export interface Entry {
   repository: string;
   /** The folder of the extension in the repository, "" for its root. */
   path: string;
+  /**
+   * The number GitHub gives the repository (`gh api repos/<owner>/<repository> --jq .id`). The
+   * index notes it and the tool compares it, so the link does not rest on the text of a name alone.
+   */
+  repositoryId: number;
   /** The versions the maintainers checked by hand, as a range (`>=1.0.0 <2.0.0`). */
   verified?: string;
   /** Versions taken back: still listed, never offered. */
@@ -24,7 +29,7 @@ const NAME = /^[a-z0-9][a-z0-9-]{0,62}$/;
 const REPOSITORY = /^[A-Za-z0-9][A-Za-z0-9-]*\/[A-Za-z0-9._-]+$/;
 const VERSION = /^\d+\.\d+\.\d+$/;
 const RANGE = /^(?:(?:>=|>|<=|<|=)?\d+\.\d+\.\d+)(?: (?:>=|>|<=|<)\d+\.\d+\.\d+)*$/;
-const KEYS = new Set(["repository", "path", "verified", "revoked"]);
+const KEYS = new Set(["repository", "repositoryId", "path", "verified", "revoked"]);
 
 /** The entry of `file` (its path in this repository), or why it is refused. */
 export function readEntry(file: string, text: string): Read | { problems: string[] } {
@@ -48,6 +53,9 @@ export function readEntry(file: string, text: string): Read | { problems: string
   }
   if (typeof entry.repository !== "string" || !REPOSITORY.test(entry.repository)) {
     problems.push(`${file}: repository is owner/name on GitHub`);
+  }
+  if (!Number.isSafeInteger(entry.repositoryId) || entry.repositoryId <= 0) {
+    problems.push(`${file}: repositoryId is the number GitHub gives the repository`);
   }
   // Whose repository it is is judged by `problemsOfChange`, against what the entry was: the id is
   // fixed at its first publication and the repository may move since.
@@ -82,8 +90,8 @@ export function readEntry(file: string, text: string): Read | { problems: string
 export function problemsOfChange(
   owner: string,
   name: string,
-  entry: Pick<Entry, "repository">,
-  previous: Pick<Entry, "repository"> | undefined,
+  entry: Pick<Entry, "repository" | "repositoryId">,
+  previous: Pick<Entry, "repository" | "repositoryId"> | undefined,
   maintainer: boolean,
 ): string[] {
   const id = `${owner}/${name}`;
@@ -93,10 +101,11 @@ export function problemsOfChange(
       ? []
       : [`${id}: a first publication is from a repository of ${owner}, not ${entry.repository}`];
   }
-  return entry.repository.toLowerCase() === previous.repository.toLowerCase()
+  return entry.repository.toLowerCase() === previous.repository.toLowerCase() &&
+    entry.repositoryId === previous.repositoryId
     ? []
     : [
-        `${id}: moving it from ${previous.repository} to ${entry.repository} is reviewed by the maintainers of this repository: open an issue`,
+        `${id}: changing its repository from ${previous.repository} to ${entry.repository} is reviewed by the maintainers of this repository: open an issue`,
       ];
 }
 
@@ -198,6 +207,12 @@ export class GitHub {
     if (!response) throw new Error(`No public repository ${repository}`);
     const tags = (await response.json()) as { name: string; commit: { sha: string } }[];
     return tags.map((tag) => ({ name: tag.name, commit: tag.commit.sha }));
+  }
+
+  /** The number GitHub gives `repository`, or undefined when there is no public one of that name. */
+  async repositoryId(repository: string): Promise<number | undefined> {
+    const response = await this.fetch(`https://api.github.com/repos/${repository}`, true);
+    return response ? ((await response.json()) as { id: number }).id : undefined;
   }
 
   /** Whether `login` shows that they belong to the organization `owner`. */
@@ -305,6 +320,8 @@ export interface Listed {
   license: string | null;
   homepage: string | null;
   repository: string;
+  /** The number GitHub gives the repository: the tool compares it with the one it reads. */
+  repositoryId: number;
   path: string;
   icon: string | null;
   badges: ("official" | "verified")[];
@@ -351,6 +368,11 @@ export async function buildIndex(
     const manifests = new Map<string, Record<string, unknown>>();
     let tags: Tag[];
     try {
+      // The repository at this name is the one the entry was made for, not one made since.
+      const live = await github.repositoryId(entry.repository);
+      if (live !== entry.repositoryId) {
+        throw new Error(`${entry.repository} is not the repository ${entry.repositoryId} of this entry`);
+      }
       tags = byVersion(await github.tags(entry.repository)).slice(0, TAGS_READ);
     } catch (error) {
       log(`${owner}/${name}: ${(error as Error).message}`);
@@ -447,6 +469,7 @@ export async function buildIndex(
       license: text("license"),
       homepage: text("homepage"),
       repository: entry.repository,
+      repositoryId: entry.repositoryId,
       path: entry.path,
       icon: latest.docs.icon,
       badges,

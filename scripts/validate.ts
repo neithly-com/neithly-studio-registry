@@ -37,6 +37,13 @@ async function previousEntry(owner: string, name: string) {
   const read = readEntry(file, text);
   return "problems" in read ? undefined : read.entry;
 }
+/** Whether the history of this repository holds a deletion of the entry of an id. */
+async function wasRemoved(owner: string, name: string) {
+  const { stdout } = await promisify(execFile)("git", [
+    "log", "--diff-filter=D", "--format=%H", "-1", base!, "--", `registry/${owner}/${name}.json`,
+  ]);
+  return stdout.trim() !== "";
+}
 const releases: { id: string; repository: string; tag: string; commit: string; path: string }[] = [];
 
 for (const { owner, name, entry } of entries) {
@@ -47,8 +54,18 @@ for (const { owner, name, entry } of entries) {
       problems.push(`${id}: ${author} is not ${owner}, nor a public member of it`);
       continue;
     }
+    const live = await github.repositoryId(entry.repository);
+    if (live !== entry.repositoryId) {
+      problems.push(`${id}: repositoryId is ${entry.repositoryId}, GitHub says ${live ?? "no public repository"} for ${entry.repository}`);
+      continue;
+    }
     // Only an entry a pull request touches has a change to judge.
     if (base !== undefined) {
+      // An entry that was removed leaves its id taken: a new file of that id is for the maintainers.
+      if (!maintainer && !(await previousEntry(owner, name)) && (await wasRemoved(owner, name))) {
+        problems.push(`${id}: this id was listed before and its entry removed: open an issue`);
+        continue;
+      }
       const change = problemsOfChange(owner, name, entry, await previousEntry(owner, name), maintainer);
       if (change.length > 0) {
         problems.push(...change);
