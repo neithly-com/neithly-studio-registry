@@ -1,8 +1,10 @@
 // Checks the entries a pull request adds or changes (all of them with no argument), and writes for
 // the next step of the Action the release of each to check with `neithly-studio extension check`.
+import { execFile } from "node:child_process";
 import { appendFile } from "node:fs/promises";
+import { promisify } from "node:util";
 import { entryFiles, readEntries } from "./entries.ts";
-import { byVersion, GitHub, problemsOfManifest } from "./registry.ts";
+import { byVersion, GitHub, problemsOfChange, problemsOfManifest, readEntry } from "./registry.ts";
 
 const all = await entryFiles();
 const asked = process.argv.slice(2).filter((file) => file.startsWith("registry/"));
@@ -16,6 +18,21 @@ const author = process.env.PR_AUTHOR?.toLowerCase();
 const maintainer =
   process.env.PR_FROM_HERE === "true" ||
   ["OWNER", "MEMBER", "COLLABORATOR"].includes(process.env.PR_ASSOCIATION ?? "");
+// The entry as the base of the pull request had it (the first parent of the merge the Action checks
+// out), to tell a first publication from a move. Nothing outside a pull request.
+const base = process.env.PR_AUTHOR ? "HEAD^1" : undefined;
+async function previousEntry(owner: string, name: string) {
+  if (base === undefined) return undefined;
+  const file = `registry/${owner}/${name}.json`;
+  let text: string;
+  try {
+    text = (await promisify(execFile)("git", ["show", `${base}:${file}`])).stdout;
+  } catch {
+    return undefined;
+  }
+  const read = readEntry(file, text);
+  return "problems" in read ? undefined : read.entry;
+}
 const releases: { id: string; repository: string; tag: string; commit: string; path: string }[] = [];
 
 for (const { owner, name, entry } of entries) {
@@ -25,6 +42,14 @@ for (const { owner, name, entry } of entries) {
     if (author && !maintainer && author !== owner && !(await github.isPublicMember(owner, author))) {
       problems.push(`${id}: ${author} is not ${owner}, nor a public member of it`);
       continue;
+    }
+    // Only an entry a pull request touches has a change to judge.
+    if (base !== undefined) {
+      const change = problemsOfChange(owner, name, entry, await previousEntry(owner, name), maintainer);
+      if (change.length > 0) {
+        problems.push(...change);
+        continue;
+      }
     }
     const [latest] = byVersion(await github.tags(entry.repository));
     if (!latest) {
