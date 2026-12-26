@@ -1,0 +1,34 @@
+name: Expiry
+
+# Reminds the maintainer to renew the signed registry (ADR 0090 of neithly-studio): an issue opens
+# 30 days before `validUntil` and stays one at a time. Nothing happens until a registry.json exists.
+on:
+  schedule:
+    - cron: "43 6 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  remind:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - name: Open an issue when the registry is about to end
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          test -f registry.json || exit 0
+          found="$(node scripts/expiry.ts registry.json)"
+          test -n "$found" || exit 0
+          title="$(jq -r .title <<<"$found")"
+          open="$(gh issue list --state open --search "\"$title\" in:title" --json number --jq length)"
+          test "$open" = 0 || exit 0
+          jq -r .body <<<"$found" > "$RUNNER_TEMP/body.md"
+          gh issue create --title "$title" --body-file "$RUNNER_TEMP/body.md"
