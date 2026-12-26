@@ -27,8 +27,12 @@ async function previousEntry(owner: string, name: string) {
   let text: string;
   try {
     text = (await promisify(execFile)("git", ["show", `${base}:${file}`])).stdout;
-  } catch {
-    return undefined;
+  } catch (error) {
+    // Only a file the base does not have is a first publication: any other failure must not pass for it.
+    if (/does not exist|exists on disk, but not in/.test(String((error as { stderr?: string }).stderr))) {
+      return undefined;
+    }
+    throw error;
   }
   const read = readEntry(file, text);
   return "problems" in read ? undefined : read.entry;
