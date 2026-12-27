@@ -219,6 +219,27 @@ describe("the index", () => {
     });
   });
 
+  it("lists the descriptions in other languages of the newest version offered", async () => {
+    const { github } = fakeGitHub({
+      "v1.0.0": {
+        commit: "a1",
+        files: {
+          "modules/hello/extension.json": manifestAt("1.0.0", {
+            descriptions: { fr: "Dit bonjour", de: 3 },
+          }),
+        },
+      },
+    });
+    const [hello] = (await buildIndex([read], github, undefined, () => {})).extensions;
+    assert.deepEqual(hello!.descriptions, { fr: "Dit bonjour" });
+  });
+
+  it("lists no description in another language when the manifest has none", async () => {
+    const { github } = fakeGitHub(repository);
+    const [hello] = (await buildIndex([read], github, undefined, () => {})).extensions;
+    assert.deepEqual(hello!.descriptions, {});
+  });
+
   it("downloads no archive a previous index already holds", async () => {
     const first = fakeGitHub(repository);
     const previous = await buildIndex([read], first.github, undefined, () => {});

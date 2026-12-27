@@ -72,6 +72,7 @@ gh api repos/neithly-com/neithly-studio-registry/dispatches -f event_type=extens
       "kind": "module",
       "name": "Basic Auth",
       "description": "…",
+      "descriptions": { "fr": "…" }, // the description in other languages, from `descriptions` of extension.json
       "author": "neithly-com",
       "categories": ["auth"],
       "keywords": ["auth", "login"],

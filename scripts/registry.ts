@@ -162,6 +162,12 @@ export function appKindFacts(block: unknown): Pick<Version, "family" | "language
   };
 }
 
+/** The strings of a record of texts by language: what is not a string is left out, never refused. */
+export function stringsOf(value: unknown): Record<string, string> {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) return {};
+  return Object.fromEntries(Object.entries(value).filter(([, text]) => typeof text === "string"));
+}
+
 function numbers(version: string) {
   return version.split(".").map(Number) as [number, number, number];
 }
@@ -333,6 +339,8 @@ export interface Listed {
   kind: string;
   name: string;
   description: string | null;
+  /** The description in other languages, by their code (`fr`); the console says it in its own. */
+  descriptions: Record<string, string>;
   author: string | null;
   categories: string[];
   keywords: string[];
@@ -482,6 +490,7 @@ export async function buildIndex(
       kind: latest.kind,
       name: text("name") ?? name,
       description: text("description"),
+      descriptions: stringsOf(manifest.descriptions),
       author: text("author"),
       categories: (manifest.categories as string[] | undefined) ?? [],
       keywords: (manifest.keywords as string[] | undefined) ?? [],
